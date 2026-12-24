@@ -230,14 +230,47 @@ public final class SoundCache {
 
         @Override
         public CacheMetadata deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException {
+            if (json == null || json.isJsonNull()) {
+                return new CacheMetadata(0L, false, false);
+            }
             if (json.isJsonObject()) {
                 JsonObject object = json.getAsJsonObject();
-                long expiration = object.get("expiration").getAsLong();
-                boolean noCache = object.get("noCache").getAsBoolean();
-                boolean staleIfError = object.get("staleIfError").getAsBoolean();
+                // serialize() only writes noCache and staleIfError when they are true, so a missing key means false
+                long expiration = getLong(object, "expiration");
+                boolean noCache = getBoolean(object, "noCache");
+                boolean staleIfError = getBoolean(object, "staleIfError");
                 return new CacheMetadata(expiration, noCache, staleIfError);
             }
-            return new CacheMetadata(json.getAsLong(), false, false);
+            try {
+                return new CacheMetadata(json.getAsLong(), false, false);
+            } catch (RuntimeException e) {
+                // A broken entry is treated as expired, so the file is downloaded again
+                return new CacheMetadata(0L, false, false);
+            }
+        }
+
+        private static long getLong(JsonObject object, String key) {
+            JsonElement element = object.get(key);
+            if (element == null || !element.isJsonPrimitive()) {
+                return 0L;
+            }
+            try {
+                return element.getAsLong();
+            } catch (RuntimeException e) {
+                return 0L;
+            }
+        }
+
+        private static boolean getBoolean(JsonObject object, String key) {
+            JsonElement element = object.get(key);
+            if (element == null || !element.isJsonPrimitive()) {
+                return false;
+            }
+            try {
+                return element.getAsBoolean();
+            } catch (RuntimeException e) {
+                return false;
+            }
         }
 
         @Override

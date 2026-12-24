@@ -42,6 +42,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.CompletionException;
 
 /**
@@ -50,6 +51,22 @@ import java.util.concurrent.CompletionException;
 public class AbstractOnlineSoundInstance extends AbstractSoundInstance {
 
     private static final Logger LOGGER = LogManager.getLogger();
+
+    /**
+     * A stream that is offline or answers 404 is a bad link, not a bug: it gets a one-line warning
+     * instead of an error with a stack trace. Anything else is still logged as an error.
+     */
+    private static void logLoadFailure(String message, String url, Throwable throwable) {
+        Throwable cause = throwable;
+        while ((cause instanceof CompletionException || cause instanceof ExecutionException) && cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof IOException) {
+            LOGGER.warn(message + " ({})", url, cause.toString());
+        } else {
+            LOGGER.error(message, url, throwable);
+        }
+    }
 
     private final String url;
     private final String subtitle;
@@ -252,7 +269,7 @@ public class AbstractOnlineSoundInstance extends AbstractSoundInstance {
 
                 return loader.getStream(weighedSoundEvents.getSound(this.random).getPath(), repeatInstantly).thenApply(MonoWrapper::new).handleAsync((stream, throwable) -> {
                     if (throwable != null) {
-                        LOGGER.error("Failed to load audio from client: {}", onlineSound.getURL(), throwable);
+                        logLoadFailure("Failed to load audio from client: {}", onlineSound.getURL(), throwable);
                         onlineSound.getProgressListener().onFail();
                         return EmptyAudioStream.INSTANCE;
                     }
@@ -289,7 +306,7 @@ public class AbstractOnlineSoundInstance extends AbstractSoundInstance {
                     throwable = e.getCause();
                 }
 
-                LOGGER.error("Failed to load audio from url: {}", onlineSound.getURL(), throwable);
+                logLoadFailure("Failed to load audio from url: {}", onlineSound.getURL(), throwable);
                 onlineSound.getProgressListener().onFail();
                 return EmptyAudioStream.INSTANCE;
             }
