@@ -1,1 +1,2 @@
-- Fix a crash on startup when Create Connected is installed
+- Fix a crash when the sound cache has an entry without the noCache or staleIfError field
+- Log an online stream that is offline or returns 404 as a short warning instead of an error
